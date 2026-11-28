@@ -238,7 +238,7 @@ const $qCancelAllBtn = $('qCancelAllBtn');
 // through the Tools catalog tile grid. The sidebar still needs to show "you are somewhere in
 // Tools" while any of them is open, so switchTab() highlights the "tools" nav-item instead of
 // looking for a nav-item matching the real tabId (which no longer exists for these five).
-const TOOL_TABS = ['tools', 'convert', 'compress', 'watermark', 'redact', 'qrcode', 'bgremove'];
+const TOOL_TABS = ['tools', 'convert', 'compress', 'webopt', 'watermark', 'redact', 'qrcode', 'bgremove'];
 
 // Same idea for Fetch/Queue/History: they used to be sidebar sub-items of a "Download" group,
 // now they share one "Home" sidebar row and switch between each other via #homeTopTabs instead.
@@ -1483,6 +1483,7 @@ async function doDownload() {
                 videoCodec: videoCodec,
                 trimSegments: getTrimSegments(),
                 liveFromStart: videoInfo.live_status === 'is_live',
+                ...downloadMetadataOptions(),
             },
         ]);
 
@@ -1625,6 +1626,7 @@ async function doPlaylistDownload() {
             formatId: formatId,
             extractAudio: isAudio,
             audioFormat: isAudio ? opt.dataset.format || 'mp3' : undefined,
+            ...downloadMetadataOptions(),
         }));
 
         await window.api.queueAdd(queueItems);
@@ -1723,7 +1725,9 @@ function queueItemHTML(item) {
         progressHTML = `<div class="q-item-progress-track"><div class="q-item-progress-fill" style="width:${pctNum}%"></div></div>`;
         actionsHTML = `<button class="q-item-cancel" title="Stop and skip to next item">Skip</button>`;
     } else if (item.state === 'completed') {
-        statusHTML = '<span class="q-item-status completed">Complete ✓</span>';
+        statusHTML = item.metadataWarning
+            ? `<span class="q-item-status completed">${escapeHtml(t('dl.metadata.warning'))}</span>`
+            : '<span class="q-item-status completed">Complete ✓</span>';
         const folderPath = escapeHtml(item.downloadPath || '');
         actionsHTML = `<button class="q-item-open-folder" data-path="${folderPath}" title="Open folder">Open folder</button><button class="q-item-remove" data-id="${item.id}" title="Remove" aria-label="Remove">×</button>`;
     } else if (item.state === 'failed') {
@@ -2835,6 +2839,7 @@ async function doBatchAdd() {
         extractAudio: preset.extractAudio,
         audioFormat: preset.audioFormat || 'mp3',
         noReencode: preset.noReencode || false,
+        ...downloadMetadataOptions(),
     }));
 
     await window.api.queueAdd(items);
@@ -2934,6 +2939,13 @@ function wireDropZone(elId, onFiles) {
         onFiles(paths);
     });
     return true;
+}
+
+function downloadMetadataOptions() {
+    return {
+        metadataJson: document.getElementById('dlMetadataJson').checked,
+        embedMetadata: document.getElementById('dlEmbedMetadata').checked,
+    };
 }
 
 function initCompressTab() {

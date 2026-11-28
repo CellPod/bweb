@@ -56,7 +56,8 @@
                     "filter": [
                         "yt-dlp",
                         "deno",
-                        "ffmpeg"
+                        "ffmpeg",
+                        "oxipng"
                     ]
                 },
                 {
@@ -147,6 +148,7 @@
                         "yt-dlp.exe",
                         "deno.exe",
                         "ffmpeg.exe",
+                        "oxipng.exe",
                         "WinSparkle.dll"
                     ]
                 },
@@ -171,7 +173,8 @@
                     "filter": [
                         "yt-dlp",
                         "deno",
-                        "ffmpeg"
+                        "ffmpeg",
+                        "oxipng"
                     ]
                 },
                 {

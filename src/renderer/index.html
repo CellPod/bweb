@@ -184,6 +184,10 @@
                         <svg class="icon-svg" width="15" height="15"><use href="#ic-compress"/></svg>
                         <span data-i18n="nav.compress">Compress</span>
                     </button>
+                    <button class="sidebar-tools-flyout-item" data-tab="webopt" data-tool="webopt" onclick="switchTab('webopt')">
+                        <svg class="icon-svg" width="15" height="15"><use href="#ic-image"/></svg>
+                        <span data-i18n="webopt.nav">Web Images</span>
+                    </button>
                     <button class="sidebar-tools-flyout-item" data-tab="watermark" data-tool="watermark" onclick="switchTab('watermark')">
                         <svg class="icon-svg" width="15" height="15"><use href="#ic-shield"/></svg>
                         <span data-i18n="nav.watermark">Watermark</span>
@@ -235,6 +239,12 @@
                         <span data-i18n="dl.mode.batch">Batch</span>
                     </button>
                 </div>
+
+                <details class="dl-metadata-options">
+                    <summary data-i18n="dl.metadata.advanced">Advanced options</summary>
+                    <label><input type="checkbox" id="dlMetadataJson" /> <span data-i18n="dl.metadata.json">Save title and description in a JSON beside each download</span></label>
+                    <label><input type="checkbox" id="dlEmbedMetadata" /> <span data-i18n="dl.metadata.embed">Embed title and description in the media when supported</span></label>
+                </details>
 
                 <div id="dlModeSingle">
                 <div class="url-bar">
@@ -492,6 +502,13 @@
                         <span class="tool-tile-text">
                             <span class="tool-tile-title" data-i18n="nav.compress">Compress</span>
                             <span class="tool-tile-desc" data-i18n="compress.subtitle">Reduce the file size of an image or PDF, right on your computer</span>
+                        </span>
+                    </button>
+                    <button class="tool-tile" data-tool="webopt" onclick="switchTab('webopt')">
+                        <span class="tool-tile-icon"><svg class="icon-svg" width="20" height="20"><use href="#ic-image"/></svg></span>
+                        <span class="tool-tile-text">
+                            <span class="tool-tile-title" data-i18n="webopt.title">Web Optimization</span>
+                            <span class="tool-tile-desc" data-i18n="webopt.subtitle">Optimize images for websites and other places you share them online</span>
                         </span>
                     </button>
                     <button class="tool-tile" data-tool="watermark" onclick="switchTab('watermark')">
@@ -920,7 +937,170 @@
                 </div><!-- /convert-center-wrapper -->
             </div>
 
-            <!-- Privacy view -->
+            <!-- Web Optimization view -->
+            <div id="tab-webopt" class="view">
+                <div class="view-header">
+                    <div class="view-header-text">
+                        <button class="tool-back-link" onclick="switchTab('tools')">
+                            <svg class="icon-svg" width="14" height="14"><use href="#ic-chevron-left"/></svg>
+                            <span data-i18n="tools.back">Tools</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="tool-hero" data-tool="webopt">
+                    <div class="tool-hero-icon"><svg class="icon-svg" width="22" height="22"><use href="#ic-image"/></svg></div>
+                    <h1 class="view-title" data-i18n="webopt.title">Web Optimization</h1>
+                    <p class="view-subtitle" data-i18n="webopt.subtitle">Optimize images for websites and other places you share them online</p>
+                </div>
+                <div class="convert-container webopt-container">
+                    <div class="convert-drop-zone" id="webOptDropZone">
+                        <svg class="icon-svg" width="24" height="24"><use href="#ic-upload"/></svg>
+                        <div class="convert-drop-title" data-i18n="webopt.drop">Drop images or folders here</div>
+                        <div class="convert-drop-sub">JPG, PNG, WebP, AVIF, TIFF, HEIC</div>
+                        <div class="webopt-actions">
+                            <button class="btn-sm" id="webOptFiles" data-i18n="webopt.files">Choose files</button>
+                            <button class="btn-sm" id="webOptFolders" data-i18n="webopt.folders">Choose folders</button>
+                        </div>
+                    </div>
+                    <p id="webOptStatus" class="webopt-message" role="status"></p>
+                    <section id="webOptQueue" class="webopt-queue" aria-labelledby="webOptQueueTitle" hidden>
+                        <div class="webopt-queue-header">
+                            <h2 id="webOptQueueTitle" data-i18n="webopt.images">Images</h2>
+                            <span id="webOptBatchStatus" role="status"></span>
+                        </div>
+                        <progress id="webOptBatchProgress" data-i18n-title="webopt.progress" aria-labelledby="webOptBatchStatus" hidden></progress>
+                        <div id="webOptList"></div>
+                    </section>
+                    <fieldset class="webopt-settings" id="webOptSettings" hidden>
+                        <label><span data-i18n="webopt.format">Format</span>
+                            <select id="webOptFormat">
+                                <option value="original" data-i18n="webopt.original">Keep original format</option>
+                                <option value="jpeg">JPG</option>
+                                <option value="webp">WebP</option>
+                                <option value="avif">AVIF</option>
+                            </select>
+                        </label>
+                        <label><span><span data-i18n="webopt.quality">Quality</span> <output id="webOptQualityValue">82</output></span>
+                            <input id="webOptQuality" type="range" min="1" max="100" value="82" />
+                        </label>
+                        <label><span data-i18n="webopt.dimensions">Dimension limit</span>
+                            <select id="webOptLimit">
+                                <option value="" data-i18n="webopt.keepDimensions">Keep dimensions</option>
+                                <option value="1280">1 280 px</option>
+                                <option value="1920">1 920 px</option>
+                                <option value="2560">2 560 px</option>
+                                <option value="3840" selected>3 840 px</option>
+                                <option value="custom" data-i18n="webopt.custom">Custom width and height</option>
+                            </select>
+                        </label>
+                        <div id="webOptCustom" class="webopt-custom" hidden>
+                            <label><span data-i18n="webopt.width">Max width (px)</span><input id="webOptWidth" type="number" min="1" step="1" /></label>
+                            <label><span data-i18n="webopt.height">Max height (px)</span><input id="webOptHeight" type="number" min="1" step="1" /></label>
+                        </div>
+                        <label class="webopt-check"><input type="checkbox" id="webOptKeepMetadata" /> <span data-i18n="webopt.metadata">Keep metadata</span></label>
+                        <label class="webopt-check"><input type="checkbox" id="webOptAllowLarger" /> <span data-i18n="webopt.allowLarger">Keep the export even if it is larger</span></label>
+                        <div class="webopt-destination">
+                            <span id="webOptDestination" data-i18n="webopt.beside">Save beside originals</span>
+                            <button class="btn-sm" id="webOptChooseDestination" data-i18n="dl.dest.change">Change</button>
+                            <button class="btn-sm" id="webOptResetDestination" data-i18n="webopt.resetDestination" hidden>Reset</button>
+                        </div>
+                    </fieldset>
+                    <div class="webopt-actions">
+                        <button class="btn-download convert-btn" id="webOptRun" data-i18n="webopt.run" hidden>Optimize</button>
+                        <button class="btn-sm" id="webOptClear" data-i18n="dl.btn.clear" hidden>Clear</button>
+                    </div>
+                    <div id="webOptTotal" class="webopt-message" role="status"></div>
+                    <div id="webOptPreview" class="webopt-preview" hidden aria-live="polite">
+                        <figure><figcaption data-i18n="webopt.before">Before</figcaption><img id="webOptBefore" alt="" /></figure>
+                        <figure><figcaption data-i18n="webopt.after">After</figcaption><img id="webOptAfter" alt="" /></figure>
+                    </div>
+                    <dialog id="webOptCropDialog" class="webopt-crop-dialog" aria-labelledby="webOptCropTitle">
+                        <header class="webopt-crop-header">
+                            <div>
+                                <h2 id="webOptCropTitle" data-i18n="webopt.cropTitle">Crop image</h2>
+                                <p id="webOptCropName"></p>
+                            </div>
+                            <label class="webopt-crop-zoom">
+                                <span data-i18n="webopt.zoom">Zoom</span>
+                                <select id="webOptCropZoom">
+                                    <option value="1" data-i18n="webopt.fit">Fit</option>
+                                    <option value="1.5">1.5×</option>
+                                    <option value="2">2×</option>
+                                    <option value="3">3×</option>
+                                </select>
+                            </label>
+                        </header>
+                        <div class="webopt-crop-workspace">
+                            <div id="webOptCropViewport" class="webopt-crop-viewport">
+                                <p id="webOptCropMessage" class="webopt-message" role="status"></p>
+                                <div class="webopt-crop-mat">
+                                    <div id="webOptCropStage" class="webopt-crop-stage" hidden>
+                                        <img id="webOptCropImage" alt="" draggable="false" />
+                                        <div id="webOptCropBox" class="webopt-crop-box" tabindex="0" role="group" aria-label="Crop frame">
+                                            <button type="button" data-crop-handle="nw"></button>
+                                            <button type="button" data-crop-handle="n"></button>
+                                            <button type="button" data-crop-handle="ne"></button>
+                                            <button type="button" data-crop-handle="e"></button>
+                                            <button type="button" data-crop-handle="se"></button>
+                                            <button type="button" data-crop-handle="s"></button>
+                                            <button type="button" data-crop-handle="sw"></button>
+                                            <button type="button" data-crop-handle="w"></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <fieldset id="webOptCropSettings" class="webopt-crop-controls">
+                                <label><span data-i18n="webopt.ratio">Aspect ratio</span>
+                                    <select id="webOptCropRatio">
+                                        <option value="free" data-i18n="webopt.freeCrop">Free</option>
+                                        <option value="original" data-i18n="webopt.originalRatio">Original ratio</option>
+                                        <option value="9:16" data-i18n="webopt.vertical">9:16 · Vertical</option>
+                                        <option value="16:9" data-i18n="webopt.landscape">16:9 · Landscape</option>
+                                        <option value="1:1" data-i18n="webopt.square">1:1 · Square</option>
+                                        <option value="4:5">4:5</option>
+                                        <option value="5:4">5:4</option>
+                                        <option value="3:2">3:2</option>
+                                        <option value="2:3">2:3</option>
+                                        <option value="4:3">4:3</option>
+                                        <option value="3:4">3:4</option>
+                                        <option value="custom" data-i18n="webopt.customRatio">Custom ratio</option>
+                                    </select>
+                                </label>
+                                <div id="webOptCropCustom" class="webopt-crop-custom" hidden>
+                                    <label><span data-i18n="webopt.ratioWidth">Width</span>
+                                        <input id="webOptCropRatioW" type="number" min="1" max="9999" value="4" required />
+                                    </label>
+                                    <label><span data-i18n="webopt.ratioHeight">Height</span>
+                                        <input id="webOptCropRatioH" type="number" min="1" max="9999" value="3" required />
+                                    </label>
+                                </div>
+                                <div class="webopt-crop-rotation">
+                                    <button class="btn-sm" id="webOptCropLeft" data-i18n-title="webopt.rotateLeft">↶ −90°</button>
+                                    <button class="btn-sm" id="webOptCropRight" data-i18n-title="webopt.rotateRight">+90° ↷</button>
+                                </div>
+                                <label class="webopt-crop-grid-toggle">
+                                    <input type="checkbox" id="webOptCropGrid" checked />
+                                    <span data-i18n="webopt.grid">Rule of thirds</span>
+                                </label>
+                                <p id="webOptCropHint" data-i18n="webopt.cropHint">Drag the frame to move it, or pull a handle to resize it.</p>
+                                <dl class="webopt-crop-measures">
+                                    <div><dt data-i18n="webopt.selection">Crop area</dt><dd id="webOptCropSelection"></dd></div>
+                                    <div><dt data-i18n="webopt.exportSize">Export size</dt><dd id="webOptCropOutput"></dd></div>
+                                </dl>
+                            </fieldset>
+                        </div>
+                        <div class="webopt-crop-footer">
+                            <button class="btn-sm" id="webOptCropReset" data-i18n="webopt.resetCrop">Reset</button>
+                            <div class="webopt-crop-confirm">
+                                <button class="btn btn-ghost" id="webOptCropCancel" data-i18n="webopt.cancel">Cancel</button>
+                                <button class="btn btn-primary" id="webOptCropApply" data-i18n="webopt.applyCrop">Apply</button>
+                            </div>
+                        </div>
+                    </dialog>
+                </div>
+            </div>
+
+            <!-- Watermark view -->
             <div id="tab-watermark" class="view">
                 <div class="view-header">
                     <div class="view-header-text">
@@ -1764,6 +1944,9 @@
 <script src="./vendor/qr-code-styling.js"></script>
 <script type="module" src="./vendor/pdfjs-loader.mjs"></script>
 <script src="./renderer.js"></script>
+<script src="./webImageGeometry.js"></script>
+<script src="./webCropEditor.js"></script>
+<script src="./webOptimizer.js"></script>
 </body>
 
 </html>

@@ -82,6 +82,8 @@ class DownloadQueue {
                 directUrl: item.directUrl || null,
                 trimSegments: item.trimSegments || null,
                 liveFromStart: item.liveFromStart || false,
+                metadataJson: item.metadataJson === true,
+                embedMetadata: item.embedMetadata === true,
                 state: STATE.PENDING,
                 error: null,
                 progress: null, // { percent, speed, eta }
@@ -289,6 +291,7 @@ class DownloadQueue {
             this._cancelled = false;
             const result = await this._downloadOne(nextItem);
             nextItem.state = STATE.COMPLETED;
+            nextItem.metadataWarning = result?.metadataWarning === true;
             nextItem.progress = { percent: '100%', speed: '', eta: '' };
             if (result && result.alreadyDownloaded) {
                 nextItem.alreadyDownloaded = true;
@@ -376,6 +379,8 @@ class DownloadQueue {
                     noReencode: item.noReencode,
                     trimSegments: item.trimSegments,
                     liveFromStart: item.liveFromStart,
+                    metadataJson: item.metadataJson,
+                    embedMetadata: item.embedMetadata,
                 },
                 callbacks,
             );
@@ -433,8 +438,8 @@ class DownloadQueue {
         // would otherwise vanish from the queue instead of resuming as pending next launch.
         const pending = this._items
             .filter((i) => i.state === STATE.PENDING || i.state === STATE.DOWNLOADING)
-            .map(({ url, title, thumbnail, formatId, extractAudio, audioFormat, videoCodec, noReencode, directUrl, trimSegments, liveFromStart }) => ({
-                url, title, thumbnail, formatId, extractAudio, audioFormat, videoCodec, noReencode, directUrl, trimSegments, liveFromStart,
+            .map(({ url, title, thumbnail, formatId, extractAudio, audioFormat, videoCodec, noReencode, directUrl, trimSegments, liveFromStart, metadataJson, embedMetadata }) => ({
+                url, title, thumbnail, formatId, extractAudio, audioFormat, videoCodec, noReencode, directUrl, trimSegments, liveFromStart, metadataJson, embedMetadata,
             }));
         this._store.set('queue.pending', pending);
     }

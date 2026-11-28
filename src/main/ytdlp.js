@@ -5,6 +5,8 @@ const { app } = require('electron');
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const { createInterface } = require('node:readline');
+const { writeDownloadMetadata } = require('./downloadMetadata');
 const { log, logError } = require('./utils');
 const cookies = require('./cookies');
 
@@ -108,6 +110,10 @@ function getFfmpegPath() {
     if (found) return found;
     log('Falling back to system ffmpeg');
     return 'ffmpeg';
+}
+
+function getOxipngPath() {
+    return resolveBundledBinary('oxipng', 'Oxipng');
 }
 
 function getYtdlpPath() {
@@ -477,7 +483,7 @@ function buildPresets(formats, durationSeconds) {
     return presets;
 }
 
-async function download({ url, formatId, outputDir, extractAudio, audioFormat, videoCodec, noReencode, trimSegments, liveFromStart }, callbacks) {
+async function download({ url, formatId, outputDir, extractAudio, audioFormat, videoCodec, noReencode, trimSegments, liveFromStart, metadataJson, embedMetadata }, callbacks) {
     const { onProgress, onLog } = callbacks;
 
     const ytdlp = getYtdlpPath();
@@ -487,6 +493,7 @@ async function download({ url, formatId, outputDir, extractAudio, audioFormat, v
     log('Starting download:', url);
     onLog('Starting download...');
 
+    const fileTitle = metadataJson ? '%(title).175B' : '%(title)s';
     const args = [
         '--newline',
         '--no-warnings',
@@ -500,11 +507,21 @@ async function download({ url, formatId, outputDir, extractAudio, audioFormat, v
         // title/id), so the second segment silently overwrites the first — include the
         // section range in the name whenever there's more than one segment to disambiguate them.
         trimSegments && trimSegments.length > 1
-            ? path.join(outputDir, '%(title)s [%(id)s] (%(section_start)s-%(section_end)s).%(ext)s')
-            : path.join(outputDir, '%(title)s [%(id)s].%(ext)s'),
+            ? path.join(outputDir, fileTitle + ' [%(id)s] (%(section_start)s-%(section_end)s).%(ext)s')
+            : path.join(outputDir, fileTitle + ' [%(id)s].%(ext)s'),
     ];
 
     if (isInstagram) args.push('--retries', '0', '--extractor-retries', '0', '--fragment-retries', '0');
+
+    const metadataPrefix = 'BWEB_METADATA ';
+    if (metadataJson) {
+        args.push('--print', 'after_move:' + metadataPrefix + '%(.{filepath,id,title,description,webpage_url})j',
+            '--no-quiet', '--no-simulate');
+    }
+    if (embedMetadata) {
+        args.push('--embed-metadata', '--no-embed-chapters', '--no-embed-info-json',
+            '--postprocessor-args', 'Metadata+ffmpeg_o:-c copy');
+    }
 
     const ffmpeg = getFfmpegPath();
     if (ffmpeg && ffmpeg !== 'ffmpeg') {
@@ -616,6 +633,12 @@ async function download({ url, formatId, outputDir, extractAudio, audioFormat, v
         }
 
         proc.stdout.on('data', parseOutput);
+        const metadataRecords = [];
+        if (metadataJson) {
+            createInterface({ input: proc.stdout, crlfDelay: Infinity }).on('line', line => {
+                if (line.startsWith(metadataPrefix)) metadataRecords.push(line.slice(metadataPrefix.length));
+            });
+        }
 
         let stderrBuf = '';
         proc.stderr.on('data', (d) => {
@@ -623,7 +646,7 @@ async function download({ url, formatId, outputDir, extractAudio, audioFormat, v
             parseOutput(d);
         });
 
-        proc.on('close', (code, signal) => {
+        proc.on('close', async (code, signal) => {
             clearInterval(stallTimer);
             if (stalled) {
                 return reject(new Error(`Download stalled — no progress for ${STALL_TIMEOUT_MS / 60000} minutes`));
@@ -645,7 +668,19 @@ async function download({ url, formatId, outputDir, extractAudio, audioFormat, v
                 log('Download completed');
                 onLog('Download complete ✓');
             }
-            resolve({ ok: true, alreadyDownloaded });
+            let metadataWarning = false;
+            if (metadataJson) {
+                metadataWarning = metadataRecords.length === 0;
+                for (const record of metadataRecords) {
+                    try {
+                        await writeDownloadMetadata(JSON.parse(record), outputDir, url);
+                    } catch (error) {
+                        metadataWarning = true;
+                        onLog('Metadata export failed: ' + error.message);
+                    }
+                }
+            }
+            resolve({ ok: true, alreadyDownloaded, metadataWarning });
         });
 
         proc.on('error', (err) => {
@@ -866,6 +901,7 @@ async function fetchMeta(url) {
 }
 
 module.exports = {
+    getOxipngPath,
     checkDeps,
     getVersions,
     fetchInfo,

@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { readFileSync } = require('node:fs');
+const { createRequire } = require('node:module');
 const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
 
@@ -9,11 +10,12 @@ const callbacks = { onLog() {}, onProgress() {} };
 
 function loadMain(name, dependencies) {
     const filename = require.resolve(`../src/main/${name}`);
+    const requireFromMain = createRequire(filename);
     const module = { exports: {} };
     runInNewContext(readFileSync(filename, 'utf8'), {
         module, process, URL, setTimeout, clearTimeout, setInterval, clearInterval,
         __dirname: require('node:path').dirname(filename),
-        require: (id) => Object.hasOwn(dependencies, id) ? dependencies[id] : require(id),
+        require: (id) => Object.hasOwn(dependencies, id) ? dependencies[id] : requireFromMain(id),
     }, { filename });
     return module.exports;
 }

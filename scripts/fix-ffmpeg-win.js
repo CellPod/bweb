@@ -1,11 +1,19 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const { Arch } = require('builder-util');
 const { adHocSignAfterPack } = require('electron-sparkle-updater/builder');
 
 exports.default = async function (context) {
     const platform = context.electronPlatformName;
     const resDir = path.join(context.appOutDir, platform === 'darwin' ? 'bWeb.app/Contents/Resources' : 'resources');
+    const oxipng = path.join(resDir, 'bin', platform === 'win32' ? 'oxipng.exe' : 'oxipng');
+    const oxipngStamp = path.join(context.packager.projectDir, 'bin', '.oxipng-version');
+    const target = `${platform}-${Arch[context.arch]}`;
+    if (!fs.existsSync(oxipng) || !fs.existsSync(oxipngStamp)
+        || !fs.readFileSync(oxipngStamp, 'utf8').endsWith('-' + target)) {
+        throw new Error(`Oxipng missing for ${target}. Fetch the target binaries using scripts/postinstall.js.`);
+    }
 
     if (platform === 'win32') {
         const ffmpegExe = path.join(resDir, 'bin', 'ffmpeg.exe');
@@ -17,7 +25,7 @@ exports.default = async function (context) {
     }
 
     if (platform === 'darwin') {
-        const binaries = [path.join(resDir, 'bin', 'yt-dlp'), path.join(resDir, 'bin', 'deno'), path.join(resDir, 'bin', 'ffmpeg')];
+        const binaries = [path.join(resDir, 'bin', 'yt-dlp'), path.join(resDir, 'bin', 'deno'), path.join(resDir, 'bin', 'ffmpeg'), oxipng];
 
         for (const bin of binaries) {
             if (fs.existsSync(bin)) {

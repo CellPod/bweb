@@ -211,6 +211,7 @@ to any of them without leaving the page you're on.
 - **Single video**: Paste a URL, preview the metadata and thumbnail, pick a quality (4K / 2K / 1080p / 720p / 480p or lower), download as MP4 or extract audio as MP3, M4A, OPUS, FLAC, or WAV
 - **Playlist**: Paste a playlist URL, select which items to download, pick a format for the whole batch
 - **Batch mode**: Paste up to 50 URLs at once, pick a quality preset, add them all to the queue
+- **Advanced options**: save a JSON beside each downloaded file with its exact filename, title, description, source URL, and source ID. You can also embed the title and description in supported media formats.
 - **Trim before download**: Scrub a real preview player (or drag the range slider: both stay in sync) to pick start/end points before adding to queue, or use "Mark start/end" while it plays. Supports multiple segments. Works on **live streams** too: since the total duration isn't known yet, marking is based on elapsed time since the broadcast actually started, and the download uses yt-dlp's `--live-from-start` to grab just that part
 
 ### Queue
@@ -233,6 +234,15 @@ Three sub-views for three different jobs: same tab, same "Saving to" destination
 - Target-size mode for images: enter a size in MB and bWeb finds the closest match
 - Never overwrites the original: always writes a new `_compressed` file
 - Once a batch finishes, "Open folder" and "Compress another file" replace the single action button: nothing auto-clears itself
+
+### Web Optimization
+- Drop images or folders to prepare a batch locally for a website or other online use.
+- Pick a longest-edge preset or enter maximum width and height. bWeb preserves proportions and avoids upscaling.
+- Crop individual images in an expanded workspace with handles along every edge and corner. Use free framing or lock a preset or custom ratio, rotate in 90° steps, and zoom the preview without changing the crop.
+- The file picker remembers your last input folder. Importing images after a finished batch starts a new batch.
+- Keep the original format or export JPG, WebP, or AVIF. PNG output uses the bundled, lossless Oxipng optimizer.
+- Preview before and after, compare file sizes and batch savings, and export with a `_web` suffix beside the originals or into a chosen folder.
+- HEIC can be converted to JPG, WebP, or AVIF with metadata retention off. EXIF orientation is applied before metadata is removed on images read by Sharp.
 
 ### Privacy (Watermark & Redact)
 - **Watermark**: Tile a text or logo watermark diagonally across images or PDFs, batch mode. PDF watermarking rasterizes each page so the mark can't be stripped in a couple of clicks in Acrobat/Illustrator
@@ -298,7 +308,7 @@ npm install
 npm run dev
 ```
 
-`npm install` downloads yt-dlp and ffmpeg automatically for your platform, plus the
+`npm install` sets up yt-dlp, FFmpeg and Oxipng automatically for your platform, plus the
 Background Remover's ONNX model (~433MB, one-time, skipped if already present).
 
 ### Builds
@@ -396,6 +406,7 @@ bweb/
 - [Electron](https://www.electronjs.org/): desktop app framework
 - [ffmpeg](https://ffmpeg.org/): audio/video processing (bundled per platform: [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) LGPL builds on Windows/Linux, [martin-riedl.de](https://ffmpeg.martin-riedl.de/) on macOS)
 - [sharp](https://github.com/lovell/sharp): image compression and processing
+- [Oxipng](https://github.com/oxipng/oxipng): lossless PNG optimization (MIT)
 - [Ghostscript](https://www.ghostscript.com/) (via [@jspawn/ghostscript-wasm](https://github.com/jsscheller/ghostscript-wasm)): PDF compression/rasterization
 - [qr-code-styling](https://github.com/kozakdenys/qr-code-styling): QR code rendering
 - [withoutBG](https://github.com/withoutbg/withoutbg-python): Background Remover model (built with [DINOv3](https://ai.meta.com/resources/models-and-libraries/dinov3-license/))

@@ -9,7 +9,8 @@ const https = require('https');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
+const { createHash } = require('node:crypto');
 
 const BIN_DIR = path.join(__dirname, '..', 'bin');
 
@@ -402,7 +403,55 @@ async function downloadWinSparkle() {
 // that entirely: any mismatch wipes every known binary unconditionally, regardless of
 // what their filenames happen to collide with.
 const PLATFORM_MARKER = path.join(BIN_DIR, '.fetched-for');
-const ALL_KNOWN_BINARIES = ['yt-dlp', 'yt-dlp.exe', 'deno', 'deno.exe', 'ffmpeg', 'ffmpeg.exe', 'WinSparkle.dll'];
+const ALL_KNOWN_BINARIES = ['yt-dlp', 'yt-dlp.exe', 'deno', 'deno.exe', 'ffmpeg', 'ffmpeg.exe', 'WinSparkle.dll', 'oxipng', 'oxipng.exe'];
+
+async function downloadOxipng({
+    directory = BIN_DIR,
+    platform = process.env.npm_config_platform || process.platform,
+    arch = process.env.npm_config_arch || process.arch,
+} = {}) {
+    const version = '10.2.1';
+    const assets = {
+        'darwin-arm64': ['aarch64-apple-darwin.tar.gz', '7039fcfc78e8aa1ed2b57d848057a0296f082e92b3e1807ac65402d10d926764'],
+        'darwin-x64': ['x86_64-apple-darwin.tar.gz', '111883bbe42b25e01cb1ca41f39f8094e4830b173f0e42be342ecc4ca48f3131'],
+        'win32-x64': ['oxipng-win32-x64.exe', 'c3712ddc56fc339c44b51d2285c6bed36c1336f4b9947f7069dc395bb322cbce'],
+        'linux-x64': ['x86_64-unknown-linux-musl.tar.gz', '1813750ef592c5350ca79c88f98b2c0876d05c826dc7156245256d4255c1ad17'],
+        'linux-arm64': ['aarch64-unknown-linux-musl.tar.gz', 'ff21aa2a005b324c8dfbdf13cd2f469fb6728b27dacded82635824ecd12e3b35'],
+    };
+    const asset = assets[`${platform}-${arch}`];
+    if (!asset) return;
+    const [suffix, expectedHash] = asset;
+    const binary = platform === 'win32' ? 'oxipng.exe' : 'oxipng';
+    const output = path.join(directory, binary);
+    const stamp = path.join(directory, '.oxipng-version');
+    const target = `${suffix}\n${version}-${platform}-${arch}`;
+    if (fs.existsSync(output) && fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === target) return;
+    const temp = fs.mkdtempSync(path.join(directory, '.oxipng-'));
+    try {
+        const fromSource = platform === 'win32';
+        const assetName = fromSource ? suffix : `oxipng-${version}-${suffix}`;
+        const artifact = path.join(temp, assetName);
+        if (fromSource) {
+            // Built from the same Oxipng source with MinGW to require only Windows system DLLs.
+            fs.copyFileSync(path.join(__dirname, '..', 'resources', 'vendor', 'oxipng', assetName), artifact);
+        } else {
+            await downloadFile(`https://github.com/oxipng/oxipng/releases/download/v${version}/${assetName}`, artifact, 'Oxipng');
+        }
+        const hash = createHash('sha256').update(fs.readFileSync(artifact)).digest('hex');
+        if (hash !== expectedHash) throw new Error('Oxipng checksum mismatch');
+        let extracted = artifact;
+        if (!fromSource) {
+            execFileSync('tar', ['-xf', artifact, '-C', temp]);
+            extracted = path.join(temp, assetName.replace(/\.tar\.gz$/, ''), binary);
+        }
+        fs.chmodSync(extracted, 0o755);
+        fs.renameSync(extracted, output);
+        fs.writeFileSync(stamp, target);
+        console.log(`  Oxipng ${version} installed to bin/${binary}`);
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+}
 
 function removeForeignPlatformBinaries() {
     const platform = process.env.npm_config_platform || process.platform;
@@ -431,8 +480,16 @@ async function main() {
     await downloadYtdlp();
     await downloadDeno();
     await downloadFfmpeg();
+    await downloadOxipng();
     await downloadWinSparkle();
     await downloadWithoutbgModel();
 }
 
-main();
+if (require.main === module) {
+    main().catch(error => {
+        console.error(error.message);
+        process.exitCode = 1;
+    });
+}
+
+module.exports = { downloadOxipng };

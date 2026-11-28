@@ -4,6 +4,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, protocol } = require('electron');
 const converter = require('./converter');
 const imageConverter = require('./imageConverter');
+const webOptimizer = require('./webOptimizer');
 const docConverter = require('./docConverter');
 const compressor = require('./compressor');
 const watermark = require('./watermark');
@@ -825,6 +826,43 @@ ipcMain.handle('imgconvert:file', async (_e, { inputPath, format }) => {
     } catch (err) {
         send('log', `Image conversion failed: ${err.message}`);
         throw err;
+    }
+});
+
+ipcMain.handle('webopt:choose', async (_e, kind) => {
+    const files = kind === 'files';
+    const destination = kind === 'destination';
+    const lastDirectory = !destination && store.get('webOptLastInputDirectory');
+    const savedDirectory = lastDirectory && typeof lastDirectory === 'string'
+        ? await fs.promises.stat(lastDirectory).catch(() => null) : null;
+    const result = await dialog.showOpenDialog(mainWindow, {
+        properties: files ? ['openFile', 'multiSelections']
+            : destination ? ['openDirectory', 'createDirectory'] : ['openDirectory', 'multiSelections'],
+        ...(savedDirectory?.isDirectory() ? { defaultPath: lastDirectory } : {}),
+        ...(files ? { filters: [{ name: 'Images', extensions: webOptimizer.extensions }] } : {}),
+    });
+    if (result.canceled) return [];
+    const [selected] = result.filePaths;
+    if (!destination && selected) {
+        store.set('webOptLastInputDirectory', files ? path.dirname(selected) : selected);
+    }
+    return result.filePaths;
+});
+
+ipcMain.handle('webopt:inspect', (_e, paths) => webOptimizer.inspectImages(paths, ytdlp.getFfmpegPath()));
+ipcMain.handle('webopt:preview', (_e, input, detail) => webOptimizer.previewImage(input, ytdlp.getFfmpegPath(), detail === true));
+
+let optimizingWebImage = false;
+ipcMain.handle('webopt:run', async (_e, input, options) => {
+    if (optimizingWebImage) throw new Error('An image is already being optimized');
+    optimizingWebImage = true;
+    try {
+        return await webOptimizer.optimizeImage(input, options, {
+            ffmpeg: ytdlp.getFfmpegPath(),
+            oxipng: ytdlp.getOxipngPath(),
+        });
+    } finally {
+        optimizingWebImage = false;
     }
 });
 

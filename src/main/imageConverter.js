@@ -87,4 +87,4 @@ async function convertImage(ffmpegBin, inputPath, outputPath, format) {
     }
 }
 
-module.exports = { convertImage, getImageOutputPath, IMAGE_FORMAT_PRESETS };
+module.exports = { convertImage, getImageOutputPath, IMAGE_FORMAT_PRESETS, decodeHeicToPng };
